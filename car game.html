@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>3D Car Drive · Coin Dash</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            background: #0a2f0a;
+            font-family: 'Segoe UI', 'Courier New', monospace;
+        }
+
+        #mainContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform-origin: 0% 0%;
+            width: 100%;
+            overflow: hidden;
+            background: #1e3a1e;
+            display: none;
+        }
+
+        #city {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: -1;
+            display: block;
+            object-fit: cover;
+            opacity: 0.9;
+        }
+
+        #myCanvas {
+            background: transparent;
+            display: block;
+            z-index: 100;
+        }
+
+        .aImg {
+            display: none;
+        }
+
+        #scoreDiv {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(8px);
+            display: inline-block;
+            border: 2px solid #ffc107;
+            padding: 5px 48px 5px 18px;
+            border-radius: 60px;
+            font-weight: bold;
+            font-size: 28px;
+            color: #ffec80;
+            height: 52px;
+            line-height: 42px;
+            z-index: 1000;
+            font-family: monospace;
+            letter-spacing: 2px;
+            box-shadow: 0 4px 12px black;
+        }
+
+        #cn {
+            height: 48px;
+            width: 48px;
+            position: absolute;
+            right: -6px;
+            top: -6px;
+            border-radius: 50%;
+            filter: drop-shadow(0 2px 4px gold);
+        }
+
+        .gameHome {
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: linear-gradient(135deg, #1f4a1a, #0a2f0a);
+            height: 100vh;
+            width: 100vw;
+            text-align: center;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #gameTitle {
+            font-family: 'Courier New', cursive;
+            font-size: 44px;
+            font-weight: 900;
+            color: #ffdb7e;
+            text-shadow: 5px 5px 0 #aa6f20;
+            margin-bottom: 20px;
+        }
+
+        #playBtn {
+            font-size: 24px;
+            font-weight: bold;
+            background: #ffb347;
+            color: #1e2a1a;
+            padding: 12px 36px;
+            margin-top: 20px;
+            border: none;
+            border-radius: 80px;
+            box-shadow: 0 6px 0 #8b5a2b;
+            cursor: pointer;
+            transition: 0.07s linear;
+            font-family: monospace;
+        }
+
+        #playBtn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #8b5a2b;
+        }
+
+        #ldc {
+            margin-top: 30px;
+        }
+
+        #loading {
+            height: 60px;
+            width: 60px;
+            background: transparent;
+            display: inline-block;
+            border: 6px solid transparent;
+            border-bottom-color: #ffb347;
+            border-left-color: #ffb347;
+            border-radius: 50%;
+            animation: ld 0.8s linear infinite;
+        }
+
+        @keyframes ld {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .info-text {
+            color: #ffecb3;
+            background: #1e2f1abb;
+            padding: 12px 24px;
+            border-radius: 48px;
+            margin-top: 30px;
+            font-size: 14px;
+            max-width: 85%;
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body>
+
+<div class="gameHome" id="startPage">
+    <div id="gameTitle">⚡ 3D CAR DRIVE ⚡</div>
+    <button id="playBtn"><span style="font-size:18px">LOADING ASSETS...<br>PLEASE WAIT</span></button>
+    <div id="ldc"><div id="loading"></div></div>
+    <div class="info-text">
+        🎮 TILT left/right (mobile) or ◀  ▶ arrow keys<br>
+        💰 Collect SHINY COINS & avoid red cars!<br>
+        🚗 The faster you drive, the more coins appear!
+    </div>
+</div>
+
+<div id="mainContainer">
+    <img id="city" src="https://image.ibb.co/jCGU0y/cty.jpg" alt="cityscape">
+    <canvas id="myCanvas"></canvas>
+</div>
+
+<div id="scoreDiv">
+    <span id="score">0</span>
+    <img id="coinIcon" src="https://image.ibb.co/jRAp0y/coin.png" alt="coin">
+</div>
+
+<!-- hidden assets -->
+<img class="aImg" id="t1" src="https://image.ibb.co/dZi5Ly/t1.png">
+<img class="aImg" id="t2" src="https://image.ibb.co/jajjDJ/t2.png">
+<img class="aImg" id="t3" src="https://image.ibb.co/it4jDJ/t5.png">
+<img class="aImg" id="t4" src="https://image.ibb.co/ksy0nd/t4.png">
+<img class="aImg" id="c1" src="https://image.ibb.co/f4v7YJ/c2.png">
+
+<script>
+    (function(){
+        // ---------- PRELOAD ----------
+        let assetsLoaded = false;
+        let totalImages = 6; // city, t1,t2,t3,t4,c1
+        let loadedCount = 0;
+        
+        function imageLoaded() {
+            loadedCount++;
+            if (loadedCount >= totalImages) {
+                document.getElementById("ldc").innerHTML = "";
+                document.getElementById("ldc").style.display = "none";
+                const btn = document.getElementById("playBtn");
+                btn.innerHTML = "🏁 START GAME 🏁";
+                assetsLoaded = true;
+            }
+        }
+        
+        const imagesToTrack = ['city', 't1', 't2', 't3', 't4', 'c1'];
+        imagesToTrack.forEach(id => {
+            const img = document.getElementById(id);
+            if (img.complete) imageLoaded();
+            else img.addEventListener('load', imageLoaded);
+        });
+        setTimeout(() => { if(loadedCount < totalImages) loadedCount = totalImages; imageLoaded(); }, 1800);
+        
+        // Orientation helper
+        function fixLayout() {
+            const startPage = document.getElementById("startPage");
+            const mainContainer = document.getElementById("mainContainer");
+            if (startPage) startPage.style.width = "100vw";
+            if (mainContainer && mainContainer.style.display !== "none") {
+                mainContainer.style.width = window.innerWidth + "px";
+                mainContainer.style.height = window.innerHeight + "px";
+            }
+        }
+        window.addEventListener('resize', fixLayout);
+        fixLayout();
+        
+        // ---------- GAME INIT ----------
+        const startBtn = document.getElementById("playBtn");
+        const startPageDiv = document.getElementById("startPage");
+        const mainContainerDiv = document.getElementById("mainContainer");
+        const canvas = document.getElementById("myCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreSpan = document.getElementById("score");
+        
+        let gameInterval = null;
+        let gameActive = false;
+        
+        startBtn.addEventListener("click", () => {
+            if (!assetsLoaded) {
+                alert("Please wait, assets still loading...");
+                return;
+            }
+            if (gameInterval) clearInterval(gameInterval);
+            startPageDiv.style.display = "none";
+            mainContainerDiv.style.display = "block";
+            fixLayout();
+            initGame();
+        });
+        
+        function initGame() {
+            let w = window.innerWidth;
+            let h = window.innerHeight;
+            canvas.width = w;
+            canvas.height = h;
+            const cityImg = document.getElementById("city");
+            cityImg.style.height = (h * 0.3) + "px";
+            cityImg.style.width = w + "px";
+            
+            // ---------- ROAD CONSTANTS ----------
+            const roadWidth = Math.max(70, 5 * w / 36);
+            const roadTop = h - h * 0.7;
+            const roadLeft = (w - roadWidth) / 2;
+            const roadConstant = roadLeft / (h - roadTop);
+            let score = 0;
+            function addScore(points) {
+                score += points;
+                scoreSpan.innerText = score;
+            }
+            addScore(0);
+            
+            // road segments
+            const ratio = 0.82;
+            const totalRso = 22;
+            let rso = [];
+            const maxHF = h * (1 - ratio) / (2.3 * (1 - Math.pow(ratio, totalRso)));
+            let maxH = maxHF;
+            const totalHeight = 0.7 * h;
+            const minWidth = 3;
+            const maxWidth = 34;
+            const dif = maxWidth - minWidth;
+            const cnst1 = Math.pow(ratio, totalRso) / (1 - ratio);
+            const stp = h - totalHeight;
+            
+            function rectPoints(n, offsetY) {
+                let idx = totalRso - n - 1;
+                let y1 = stp + maxH * cnst1 * (Math.pow(1 / ratio, idx) - 1);
+                let x1 = roadLeft - roadConstant * (y1 - stp);
+                let y2 = y1;
+                let x2 = x1 + minWidth + (y1 - stp) * dif / totalHeight;
+                let y3 = y1 + maxH * cnst1 * (Math.pow(1 / ratio, idx + 1) - 1);
+                let x3 = roadLeft - roadConstant * (y3 - stp);
+                let y4 = y3;
+                let x4 = x3 + minWidth + (y3 - stp) * dif / totalHeight;
+                return [x1, y1, x2, y2, x4, y4, x3, y3];
+            }
+            
+            for (let i = 0; i < totalRso; i++) {
+                let pts = rectPoints(i, 0);
+                pts[8] = (i % 2 === 0) ? "#2a2e2a" : "#4c5a4c";
+                rso.push(pts);
+            }
+            
+            // Trees decoration
+            const treeImgs = [document.getElementById("t1"), document.getElementById("t2"), document.getElementById("t3"), document.getElementById("t4")];
+            class Tree {
+                constructor() {
+                    this.src = treeImgs[Math.floor(Math.random() * treeImgs.length)];
+                    this.src2 = treeImgs[Math.floor(Math.random() * treeImgs.length)];
+                    this.y = stp + Math.random() * totalHeight;
+                    this.dy = 0.7 + Math.random() * 0.7;
+                    this.r = 1.007;
+                    this.side = Math.random() > 0.5 ? 0 : 1;
+                }
+                draw() {
+                    this.y += this.dy;
+                    this.dy *= this.r;
+                    let roadX = (h - this.y) * roadConstant;
+                    let treeW = Math.max(18, Math.min(70, (roadLeft - roadX) * 0.9));
+                    let treeH = treeW * 1.5;
+                    let xLeft = roadX - treeW - 5;
+                    if (this.side === 0) {
+                        ctx.drawImage(this.src, xLeft, this.y - treeH, treeW, treeH);
+                        ctx.drawImage(this.src2, w - xLeft - treeW, this.y - treeH, treeW, treeH);
+                    } else {
+                        ctx.drawImage(this.src2, xLeft, this.y - treeH, treeW, treeH);
+                        ctx.drawImage(this.src, w - xLeft - treeW, this.y - treeH, treeW, treeH);
+                    }
+                    if (this.y > h + 80) {
+                        this.y = stp;
+                        this.dy = 0.6 + Math.random() * 0.8;
+                        this.side = Math.random() > 0.5 ? 0 : 1;
+                    }
+                }
+            }
+            let trees = [];
+            for (let i = 0; i < 12; i++) trees.push(new Tree());
+            
+            // Opponent cars
+            const carImg = document.getElementById("c1");
+            const baseCarW = (h > 560) ? 68 : 50;
+            const carH = baseCarW * 0.65;
+            
+            class Opponent {
+                constructor(startY, lane) {
+                    this.y = startY;
+                    this.lane = lane; // 1..5
+                    this.dy = 0.9 + Math.random() * 0.6;
+                    this.w = baseCarW;
+                    this.h = carH;
+                }
+                draw() {
+                    this.dy *= 1.008;
+                    this.y += this.dy;
+                    let progress = (h - this.y) / h;
+                    let dynamicW = baseCarW - baseCarW * 0.25 * progress;
+                    dynamicW = Math.max(34, Math.min(baseCarW, dynamicW));
+                    this.w = dynamicW;
+                    this.h = this.w * 0.7;
+                    let laneWidth = (w - roadLeft * 2) / 6;
+                    let carX = roadLeft + (this.lane - 1) * laneWidth + (laneWidth/2 - this.w/2);
+                    ctx.drawImage(carImg, carX, this.y - this.h, this.w, this.h);
+                    
+                    // collision with player (player car)
+                    if (this.y >= h - 45) {
+                        let playerX = playerCarX;
+                        if (Math.abs(carX - playerX) < this.w * 0.7 && Math.abs(this.y - h + playerCarH) < carH) {
+                            gameOver();
+                        }
+                    }
+                    if (this.y > h + 150) {
+                        this.y = stp;
+                        this.dy = 0.8 + Math.random() * 0.9;
+                        this.lane = 1 + Math.floor(Math.random() * 5);
+                    }
+                }
+            }
+            
+            let opponents = [];
+            for (let i = 0; i < 5; i++) {
+                opponents.push(new Opponent(stp + i * (h * 0.12), 1 + Math.floor(Math.random() * 5)));
+            }
+            
+            // ---------- COINS (FIXED VISIBILITY) ----------
+            const coinSprite = document.getElementById("coinIcon");
+            const baseCoinSize = (h > 560) ? 32 : 26;
+            
+            class CoinItem {
+                constructor(startY, lanePos) {
+                    this.y = startY;
+                    this.lane = lanePos; // 1 to 5 (road lanes)
+                    this.dy = 0.9 + Math.random() * 0.5;
+                    this.w = baseCoinSize;
+                    this.h = baseCoinSize;
+                    this.collected = false;
+                }
+                draw() {
+                    if (this.collected) return;
+                    this.dy *= 1.009;
+                    this.y += this.dy;
+                    let progress = (h - this.y) / h;
+                    let dynamicW = baseCoinSize - baseCoinSize * 0.2 * progress;
+                    dynamicW = Math.max(16, dynamicW);
+                    this.w = dynamicW;
+                    this.h = dynamicW;
+                    let laneWidth = (w - roadLeft * 2) / 6;
+                    let coinX = roadLeft + (this.lane - 1) * laneWidth + (laneWidth/2 - this.w/2);
+                    ctx.drawImage(coinSprite, coinX, this.y - this.h, this.w, this.h);
+                    
+                    // collision with player car
+                    if (!this.collected && this.y >= h - 45) {
+                        let playerX = playerCarX;
+                        if (Math.abs(coinX - playerX) < this.w + 18) {
+                            this.collected = true;
+                            addScore(1);
+                            // extra coin effect: small scale pop
+                        }
+                    }
+                    if (this.y > h + 100) {
+                        this.y = stp;
+                        this.dy = 0.7 + Math.random() * 0.7;
+                        this.lane = 1 + Math.floor(Math.random() * 5);
+                        this.collected = false;
+                    }
+                }
+            }
+            
+            let coins = [];
+            // spawn initial coins
+            for (let i = 0; i < 8; i++) {
+                coins.push(new CoinItem(stp + i * (h * 0.1), 1 + Math.floor(Math.random() * 5)));
+            }
+            
+            // Player car
+            let playerCarX = (w - baseCarW) / 2;
+            const playerCarH = carH;
+            let leftPress = false, rightPress = false;
+            const carSpeed = 9;
+            
+            function drawPlayer() {
+                if (leftPress && playerCarX > 10) playerCarX -= carSpeed;
+                if (rightPress && playerCarX + baseCarW < w - 10) playerCarX += carSpeed;
+                ctx.drawImage(carImg, playerCarX, h - playerCarH - 12, baseCarW, playerCarH);
+            }
+            
+            // Road animation (scrolling)
+            let roadOffset = 0;
+            function animateRoad() {
+                maxH += 0.48;
+                let changedHeight = maxH * cnst1 * (Math.pow(1 / ratio, totalRso - 1) - 1);
+                if (changedHeight >= totalHeight) {
+                    maxH = maxHF;
+                    roadOffset++;
+                }
+                for (let i = 0; i < totalRso; i++) {
+                    let newPts = rectPoints(i, h - totalHeight + changedHeight);
+                    newPts[8] = (roadOffset % 2 === 0) ? ((i % 2 === 0) ? "#252f25" : "#4a5a4a") : ((i % 2 === 1) ? "#252f25" : "#4a5a4a");
+                    rso[i] = newPts;
+                }
+            }
+            
+            function drawRoad() {
+                ctx.clearRect(0, 0, w, h);
+                ctx.fillStyle = "#1d441d";
+                ctx.fillRect(0, 0, w, h);
+                for (let i = 0; i < totalRso; i++) {
+                    let pts = rso[i];
+                    ctx.beginPath();
+                    ctx.moveTo(pts[0], pts[1]);
+                    ctx.lineTo(pts[2], pts[3]);
+                    ctx.lineTo(pts[4], pts[5]);
+                    ctx.lineTo(pts[6], pts[7]);
+                    ctx.fillStyle = pts[8];
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(w - pts[0], pts[1]);
+                    ctx.lineTo(w - pts[2], pts[3]);
+                    ctx.lineTo(w - pts[4], pts[5]);
+                    ctx.lineTo(w - pts[6], pts[7]);
+                    ctx.fill();
+                }
+                // road center line
+                ctx.beginPath();
+                ctx.strokeStyle = "#ffd966";
+                ctx.lineWidth = 4;
+                for (let i = 0; i < totalRso; i+=2) {
+                    let midX = (rso[i][0] + (w - rso[i][0]))/2;
+                    let y1 = rso[i][1];
+                    let y2 = rso[i+1]? rso[i+1][1] : rso[i][7];
+                    ctx.beginPath();
+                    ctx.moveTo(midX, y1);
+                    ctx.lineTo(midX, y2);
+                    ctx.stroke();
+                }
+            }
+            
+            function gameOver() {
+                if (!gameActive) return;
+                gameActive = false;
+                if (gameInterval) clearInterval(gameInterval);
+                ctx.font = "bold 32px monospace";
+                ctx.fillStyle = "#ffbb55";
+                ctx.shadowBlur = 0;
+                ctx.fillText("GAME OVER", w/2-110, h/2-40);
+                ctx.font = "18px monospace";
+                ctx.fillStyle = "white";
+                ctx.fillText("Tap START to play again", w/2-115, h/2+30);
+                startPageDiv.style.display = "flex";
+                mainContainerDiv.style.display = "none";
+            }
+            
+            // ---------- CONTROLS ----------
+            function handleTouchStart(e) {
+                e.preventDefault();
+                let touchX = e.touches[0].clientX;
+                if (touchX < w/2) leftPress = true;
+                else rightPress = true;
+            }
+            function handleTouchEnd(e) {
+                leftPress = false;
+                rightPress = false;
+            }
+            function handleKeyDown(e) {
+                if (e.key === "ArrowLeft") { leftPress = true; e.preventDefault(); }
+                else if (e.key === "ArrowRight") { rightPress = true; e.preventDefault(); }
+            }
+            function handleKeyUp(e) {
+                if (e.key === "ArrowLeft") leftPress = false;
+                if (e.key === "ArrowRight") rightPress = false;
+            }
+            canvas.addEventListener("touchstart", handleTouchStart, {passive: false});
+            canvas.addEventListener("touchend", handleTouchEnd);
+            window.addEventListener("keydown", handleKeyDown);
+            window.addEventListener("keyup", handleKeyUp);
+            
+            // Device tilt
+            function tiltHandler(e) {
+                if (!gameActive) return;
+                let tiltX = e.accelerationIncludingGravity?.x || 0;
+                if (tiltX > 0.12) {
+                    if (playerCarX + baseCarW < w - 14) playerCarX += 6;
+                } else if (tiltX < -0.12) {
+                    if (playerCarX > 14) playerCarX -= 6;
+                }
+            }
+            if (window.DeviceMotionEvent) {
+                window.addEventListener("devicemotion", tiltHandler);
+            }
+            
+            // spawn more objects dynamically
+            gameActive = true;
+            gameInterval = setInterval(() => {
+                if (!gameActive) return;
+                animateRoad();
+                drawRoad();
+                for (let t of trees) t.draw();
+                for (let opp of opponents) opp.draw();
+                for (let coin of coins) coin.draw();
+                drawPlayer();
+                
+                // dynamic spawn: maintain number of coins and opponents
+                if (opponents.length < 6 && Math.random() < 0.025) {
+                    opponents.push(new Opponent(stp, 1 + Math.floor(Math.random() * 5)));
+                }
+                if (coins.length < 12 && Math.random() < 0.04) {
+                    coins.push(new CoinItem(stp, 1 + Math.floor(Math.random() * 5)));
+                }
+                // clean offscreen objects
+                opponents = opponents.filter(o => o.y < h + 200);
+                coins = coins.filter(c => c.y < h + 200);
+                
+                // Extra coin bursts when score reaches multiple of 10 for fun
+                if (score > 0 && score % 10 === 0 && score < 200 && Math.random() < 0.1) {
+                    for(let i=0;i<2;i++) coins.push(new CoinItem(stp, 1 + Math.floor(Math.random() * 5)));
+                }
+            }, 32);
+        }
+    })();
+</script>
+</body>
+</html>
